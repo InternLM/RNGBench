@@ -1566,9 +1566,8 @@ def parse_action(text: str, action_space: str = "v4") -> Optional[str]:
     action_space="v4": forward, backward, turn_left, turn_right
     action_space="v5": move_forward, turn_left, turn_right
     """
-    # Strip reasoning tags
-    text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL | re.IGNORECASE)
-    text = re.sub(r"<reasoning>.*?</reasoning>", "", text, flags=re.DOTALL | re.IGNORECASE)
+    # Truncated replies may end before the closing tag. The tail is still reasoning.
+    text = re.sub(r"<(think|reasoning)>.*?(?:</\1>|\Z)", " ", text, flags=re.DOTALL | re.IGNORECASE)
 
     # Focus on text after "Action:"
     if "action" in text.lower():
