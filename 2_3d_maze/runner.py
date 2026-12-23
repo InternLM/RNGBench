@@ -737,11 +737,11 @@ class MazeRunner3D:
         """Return messages; if history_window is set, keep only the last N dialogue turns."""
         if not self.history_window:
             return self.messages
-        # messages[0] is the system prompt; each step after is [user, assistant]
-        # keep system + the most recent history_window*2 messages
+        # The current observation is already appended. Keep it in addition to
+        # the completed [user, assistant] pairs so the oldest pair stays intact.
         system = self.messages[:1]
         history = self.messages[1:]
-        trimmed = history[-(self.history_window * 2):]
+        trimmed = history[-(self.history_window * 2 + 1):]
         return system + trimmed
 
     def _choose_action(self) -> Tuple[str, str, int, bool]:
