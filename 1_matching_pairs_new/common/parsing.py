@@ -18,13 +18,12 @@ def parse_coord(text: str, rows: int, cols: int) -> Optional[Coord]:
     wrapping allowed). Takes the coordinate after the **last** Action:. 'aA' or
     'a A' (lowercase row + uppercase column).
     No whole-text fallback — avoids grabbing a coordinate mentioned offhand in the thought.
-    Automatically strips <think>...</think> reasoning tags.
+    Ignore tagged reasoning, including an unfinished block at the end.
 
     Returns:
         (row, col) tuple, or None (parse failure)
     """
-    # strip thinking tags
-    text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
+    text = re.sub(r"<(think|reasoning)>.*?(?:</\1>|\Z)", " ", text, flags=re.DOTALL | re.IGNORECASE)
 
     # strict: an Action: keyword must exist (markdown ** etc. allowed); take the last Action segment.
     # no whole-text [a-z][A-Z] fallback — it would mis-grab coords mentioned in the thought.
