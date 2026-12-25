@@ -33,7 +33,7 @@ from dotenv import load_dotenv
 load_dotenv(_REPO / ".env")  # API keys / endpoints (both games read the same .env)
 
 from model_presets import make_client
-from runner import MazeRunner3D, save_result
+from runner import MazeRunner3D, run_stem, save_result
 
 logging.basicConfig(
     level=logging.INFO,
@@ -208,14 +208,9 @@ def main():
             max_steps = max(optimal * args.max_steps_mul, 80)
 
         for rollout_idx in range(args.rollouts):
-            # Build filename base for skip-check
-            _check_base = (
-                f"{args.model}__{args.maze_size}x{args.maze_size}"
-                f"__v{args.vision_range}__seed{seed}"
-            )
-            if use_rollouts:
-                _check_base += f"__r{rollout_idx}"
-            _check_path = Path(args.output_dir) / f"{_check_base}.json"
+            rollout = rollout_idx if use_rollouts else None
+            stem = run_stem(args.model, args.maze_size, args.vision_range, seed, rollout)
+            _check_path = Path(args.output_dir) / f"{stem}.json"
             if _check_path.exists():
                 logger.info(f"SKIP: {_check_path} already exists")
                 continue
@@ -248,6 +243,8 @@ def main():
                 show_hud=not args.no_hud,
                 action_space=args.action_space,
                 checkpoint_dir=str(Path(args.output_dir) / ".checkpoints"),
+                rollout=rollout,
+                model_label=args.model,
                 history_window=args.history_window,
                 loop_rate=args.loop_rate,
                 n_clearings=args.n_clearings,
@@ -260,7 +257,7 @@ def main():
             )
             result = runner.run()
             save_result(result, output_dir=args.output_dir,
-                        rollout=rollout_idx if use_rollouts else None)
+                        rollout=rollout, model_label=args.model)
             results.append(result)
 
             status = "REACHED" if result.reached_goal else "FAILED"

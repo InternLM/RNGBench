@@ -24,6 +24,7 @@ import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote
 
 from dotenv import load_dotenv
 
@@ -497,6 +498,14 @@ def _make_feedback(action: str, success: bool, message: str, pos_after: Tuple[in
 
 # ─── Runner ───────────────────────────────────────────────────────────────────
 
+def run_stem(model: str, maze_size: int, vision_range: int, seed: int,
+             rollout: int | None = None) -> str:
+    """Identify a run by its requested preset, even when several serve the same model."""
+    label = quote(model, safe="")
+    base = f"{label}__{maze_size}x{maze_size}__v{vision_range}__seed{seed}"
+    return base if rollout is None else f"{base}__r{rollout}"
+
+
 class MazeRunner3D:
     """3D maze LLM evaluation runner (multi-turn dialogue, no history summary)."""
 
@@ -523,8 +532,12 @@ class MazeRunner3D:
         maze_type: str = "v5",
         obs_mode: str = "scene",
         wall_style: str = "plain",
+        rollout: int | None = None,
+        model_label: str | None = None,
     ):
         self.client = client
+        self.rollout = rollout
+        self.model_label = model_label or client.model
         self.ask_map = ask_map
         self.ask_trajectory = ask_trajectory
         self.maze_size = maze_size
@@ -610,8 +623,8 @@ class MazeRunner3D:
     def _checkpoint_path(self) -> Optional[Path]:
         if not self.checkpoint_dir:
             return None
-        name = f"{self.client.model}__{self.maze_size}x{self.maze_size}__v{self.vision_range}__seed{self.seed}.ckpt.json"
-        return self.checkpoint_dir / name
+        name = run_stem(self.model_label, self.maze_size, self.vision_range, self.seed, self.rollout)
+        return self.checkpoint_dir / f"{name}.ckpt.json"
 
     def _checkpoint_run_config(self) -> Dict[str, Any]:
         """Used to decide whether a checkpoint is compatible with the current experiment config."""
@@ -1025,17 +1038,13 @@ def _serialize_messages(messages: list) -> list:
 
 
 def save_result(result: GameResult, output_dir: str = "results",
-                rollout: int | None = None) -> Path:
+                rollout: int | None = None, *, model_label: str | None = None) -> Path:
     """Save the game result JSON + full dialogue log."""
     out_path = Path(output_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 
-    base = (
-        f"{result.model}__{result.maze_size}x{result.maze_size}"
-        f"__v{result.vision_range}__seed{result.seed}"
-    )
-    if rollout is not None:
-        base += f"__r{rollout}"
+    base = run_stem(model_label or result.model, result.maze_size, result.vision_range,
+                    result.seed, rollout)
 
     # JSON
     json_path = out_path / f"{base}.json"
