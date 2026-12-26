@@ -257,6 +257,33 @@ class SingleResumeTests(unittest.TestCase):
         (directory / "game.json").write_text('{"config":')
         self.assert_rejected_unchanged(directory)
 
+    def test_read_failure_does_not_turn_skip_into_overwrite(self):
+        directory = self.root / "unreadable"
+        directory.mkdir()
+        (directory / "game.json").write_text('{"result": {}}', encoding="utf-8")
+        before = file_snapshot(directory)
+        for policy in ("skip", "resume"):
+            with self.subTest(policy=policy), patch.object(Path, "open", side_effect=PermissionError("busy")), \
+                    patch("common.run_dir.shutil.rmtree") as remove:
+                with self.assertRaises(PermissionError):
+                    prepare_run_dir(directory, policy)
+                remove.assert_not_called()
+        self.assertEqual(file_snapshot(directory), before)
+
+    def test_completed_utf8_run_does_not_depend_on_the_locale(self):
+        directory = self.root / "completed"
+        directory.mkdir()
+        (directory / "game.json").write_text('{"result": {"label": "完成"}}', encoding="utf-8")
+        original = Path.read_text
+
+        def ascii_default(path, encoding=None, **kwargs):
+            return original(path, encoding=encoding or "ascii", **kwargs)
+
+        with patch.object(Path, "read_text", ascii_default), patch("common.run_dir.shutil.rmtree") as remove:
+            self.assertIsNone(prepare_run_dir(directory, "skip"))
+            self.assertIsNone(prepare_run_dir(directory, "resume"))
+            remove.assert_not_called()
+
     def test_resume_directory_policy_preserves_corrupt_json(self):
         directory = self.root / "corrupt-directory-policy"
         directory.mkdir()
