@@ -27,11 +27,9 @@ def _is_finalized(game_json: Path) -> Optional[bool]:
     """True: game.json exists and the result field is non-null (complete).
     False: game.json exists but is not finalized (partial).
     None: game.json does not exist or is corrupted."""
-    if not game_json.exists():
-        return None
     try:
-        data = json.loads(game_json.read_text())
-    except Exception:
+        data = json.loads(game_json.read_text(encoding="utf-8"))
+    except (FileNotFoundError, UnicodeDecodeError, json.JSONDecodeError):
         return None
     if not isinstance(data, dict):
         return None
@@ -46,6 +44,12 @@ def prepare_run_dir(run_dir: Path, on_exists: str) -> Optional[Path]:
         run_dir.mkdir(parents=True, exist_ok=True)
         return run_dir
 
+    if on_exists == "overwrite":
+        shutil.rmtree(run_dir)
+        run_dir.mkdir(parents=True, exist_ok=True)
+        return run_dir
+
+    # An I/O error does not establish that the run is incomplete.
     state = _is_finalized(game_json)
 
     if on_exists == "skip":
@@ -53,11 +57,6 @@ def prepare_run_dir(run_dir: Path, on_exists: str) -> Optional[Path]:
             print(f"[skip] {run_dir} already has finalized game.json; skipping.")
             return None
         # no usable result / corrupted -> treat as overwrite
-        shutil.rmtree(run_dir)
-        run_dir.mkdir(parents=True, exist_ok=True)
-        return run_dir
-
-    if on_exists == "overwrite":
         shutil.rmtree(run_dir)
         run_dir.mkdir(parents=True, exist_ok=True)
         return run_dir
